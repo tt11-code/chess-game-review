@@ -5,7 +5,7 @@ key moments and the engine's better line.
 
 ## Start it
 
-Double-click **Start Game Review.bat**. The first run installs what is missing, including Stockfish 19 (78 MB),
+Double-click **Game Review.bat**. The first run installs what is missing, including Stockfish 19 (78 MB),
 then opens http://127.0.0.1:8765. Close the window to stop it.
 
 You need Windows, Python 3.12 and Node.js.
