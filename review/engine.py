@@ -7,6 +7,17 @@ import chess.engine
 ENGINE_PATH = Path(__file__).parent.parent / "engine" / "stockfish.exe"
 SECONDS_PER_POSITION = 0.75
 PV_LENGTH = 12
+ATTEMPTS = 3
+
+
+def search(engine, board, game):
+    """The computer going to sleep mid-search looks like a timeout on waking, so try that position again."""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            return engine.analyse(board, chess.engine.Limit(time=SECONDS_PER_POSITION), multipv=2, game=game)
+        except TimeoutError:
+            if attempt == ATTEMPTS:
+                raise RuntimeError("Stockfish stopped responding.") from None
 
 
 def analyse(game, on_progress=lambda done, total: None):
@@ -22,8 +33,7 @@ def analyse(game, on_progress=lambda done, total: None):
         for i, board in enumerate(boards):
             lines = []
             if any(board.legal_moves):
-                limit = chess.engine.Limit(time=SECONDS_PER_POSITION)
-                for info in engine.analyse(board, limit, multipv=2, game=game):
+                for info in search(engine, board, game):
                     if info.get("pv"):
                         score = info["score"].white()
                         lines.append({"cp": score.score(), "mate": score.mate(), "depth": info.get("depth"),

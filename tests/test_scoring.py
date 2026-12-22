@@ -1,8 +1,9 @@
 import unittest
+from unittest.mock import Mock
 
 import chess
 
-from review import games, scoring
+from review import engine, games, scoring
 from review.app import app
 
 
@@ -93,6 +94,16 @@ class WholeGame(unittest.TestCase):
         link = '[Link "https://www.chess.com/game/live/1"]\n\n'
         self.assertEqual(games.game_id(games.parse(link + "1. e4 *")),
                          games.game_id(games.parse(link + "1. e4 {x} *")))
+
+
+class Engine(unittest.TestCase):
+    def test_retries_after_the_computer_sleeps(self):
+        stockfish = Mock()
+        stockfish.analyse.side_effect = [TimeoutError, "result"]
+        self.assertEqual(engine.search(stockfish, chess.Board(), None), "result")
+        stockfish.analyse.side_effect = TimeoutError
+        with self.assertRaisesRegex(RuntimeError, "stopped responding"):
+            engine.search(stockfish, chess.Board(), None)
 
 
 class Server(unittest.TestCase):
