@@ -11,6 +11,7 @@ REFERENCE_DB = Path("data/reference.db")
 DECAYS = [d / 1000 for d in range(6, 61, 2)]
 POWERS = [p / 10 for p in range(10, 71)]
 FOLDS = 10
+MIN_GAIN = 0.2  # points; anything smaller is noise
 
 
 def analyse_new(username, count):
@@ -90,8 +91,8 @@ def main(new_games=50):
     describe("Current settings", current)
     describe("Retuned, on unseen games", candidate)
     describe("Current, your games only", gaps(mine, **scoring.TUNED))
-    if mean(map(abs, candidate)) >= mean(map(abs, current)):
-        print("Kept the current settings, because retuning did not do better.")
+    if mean(map(abs, current)) - mean(map(abs, candidate)) < MIN_GAIN:
+        print("Kept the current settings, because retuning did not do clearly better.")
         return
     decay, power = tune(sample)
     scoring.TUNED_PATH.write_text(json.dumps({"decay": decay, "power": power}) + "\n")
