@@ -1,0 +1,55 @@
+"""One SQLite file: raw games and raw engine results. Labels are always recalculated."""
+import json
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+
+DB_PATH = Path(__file__).parent.parent / "data" / "reviews.db"
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS games (
+    id TEXT PRIMARY KEY,
+    pgn TEXT NOT NULL,
+    chesscom_accuracy TEXT,
+    analysis TEXT,
+    added TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+"""
+
+
+def _run(sql, args=()):
+    DB_PATH.parent.mkdir(exist_ok=True)
+    with closing(sqlite3.connect(DB_PATH, timeout=10)) as con, con:
+        con.row_factory = sqlite3.Row
+        con.executescript(SCHEMA)
+        return con.execute(sql, args).fetchall()
+
+
+def get_username():
+    rows = _run("SELECT value FROM settings WHERE key = 'username'")
+    return rows[0]["value"] if rows else None
+
+
+def set_username(name):
+    _run("INSERT OR REPLACE INTO settings VALUES ('username', ?)", (name,))
+
+
+def add_game(game_id, pgn, accuracy):
+    """Keeps an existing game, but fills in chess.com's accuracy if it has since appeared."""
+    _run("""INSERT INTO games (id, pgn, chesscom_accuracy) VALUES (?, ?, ?)
+            ON CONFLICT (id) DO UPDATE
+            SET chesscom_accuracy = COALESCE(excluded.chesscom_accuracy, chesscom_accuracy)""",
+         (game_id, pgn, json.dumps(accuracy) if accuracy else None))
+
+
+def get_game(game_id):
+    rows = _run("SELECT * FROM games WHERE id = ?", (game_id,))
+    return rows[0] if rows else None
+
+
+def save_analysis(game_id, positions):
+    _run("UPDATE games SET analysis = ? WHERE id = ?", (json.dumps(positions), game_id))
+
+
+def all_games():
+    return _run("SELECT id, pgn, analysis IS NOT NULL AS reviewed FROM games ORDER BY added DESC, rowid DESC")
