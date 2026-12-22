@@ -25,7 +25,7 @@ button:disabled { cursor: default; opacity: 0.5; }
 button.primary { background: var(--accent); color: #161512; font-weight: 600; }
 button.primary:hover:enabled { background: #95c95f; }
 :focus-visible { outline: 2px solid #9ccfff; outline-offset: 1px; }
-input:not([type='range']), textarea {
+input:not([type='range'], [type='checkbox']), textarea {
   width: 100%; background: var(--panel); border: 1px solid #7d776c; border-radius: 6px; padding: 8px;
 }
 .error { background: #5c2320; border-radius: 6px; padding: 10px 12px; }
@@ -76,11 +76,12 @@ progress { width: 100%; height: 14px; accent-color: var(--accent); }
 .evalbar .white { color: #222; }
 .player { display: flex; justify-content: space-between; align-items: center; height: 32px; }
 .clock { font-variant-numeric: tabular-nums; }
-.controls { display: flex; gap: 6px; margin-top: 4px; }
+.controls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .controls button:not(:last-child) { width: 52px; font-size: 20px; line-height: 1.1; }
-.controls button:last-child { margin-left: auto; }
+.controls label { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.controls input { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; }
 .badge { position: absolute; transform: translate(-65%, -35%); pointer-events: none; z-index: 30; }
-.badge .icon { width: 30px; height: 30px; font-size: 16px; box-shadow: 0 1px 4px #0008; }
+.badge .icon { width: 34px; height: 34px; font-size: 18px; border: 2px solid #fff; box-shadow: 0 2px 5px #0009; }
 
 .icon {
   display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%;
@@ -104,14 +105,15 @@ progress { width: 100%; height: 14px; accent-color: var(--accent); }
 }
 .panel > * { flex: none; }
 .panel header { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); font-size: 13px; }
-.card { background: var(--raised); border-radius: 6px; padding: 12px; min-height: 146px; }
+.card { background: var(--raised); border-radius: 6px; padding: 12px; min-height: 190px; }
 .card h2 { display: flex; align-items: center; gap: 8px; }
 .card .label { color: var(--label); }
 .card .eval { margin-left: auto; font-variant-numeric: tabular-nums; }
 .line { margin: 0; font-size: 13px; }
 .line button { padding: 1px 5px; background: none; }
 .line button[aria-pressed='true'] { background: var(--accent); color: #161512; }
-.line .back { background: var(--panel); margin-left: 6px; }
+.show-best { margin-top: 8px; background: var(--accent); color: #161512; font-weight: 600; }
+.show-best:hover:enabled { background: #95c95f; }
 
 .graph { position: relative; height: 90px; background: #45413a; border-radius: 4px; }
 .graph svg { width: 100%; height: 100%; display: block; border-radius: 4px; }

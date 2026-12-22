@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Chessboard } from 'react-chessboard'
+import { pieces } from './pieces'
 import { api, messageOf, type Color, type Label, type Review, type ReviewState } from './api'
 
 const LABELS: Record<Label, [name: string, icon: string]> = {
@@ -83,6 +84,7 @@ function Viewer({ review }: { review: Review }) {
   const [ply, setPly] = useState(0) // 0 is the starting position, n is after move n
   const [lineStep, setLineStep] = useState<number | null>(null) // place in the engine's line, if playing it
   const [flipped, setFlipped] = useState(review.black.toLowerCase() === review.username?.toLowerCase())
+  const [arrow, setArrow] = useState(localStorage.getItem('arrow') !== 'off')
   const moveList = useRef<HTMLOListElement>(null)
 
   const current = plies[ply - 1]
@@ -103,13 +105,16 @@ function Viewer({ review }: { review: Review }) {
     setLineStep(next < 0 ? null : Math.min(next, current.line.length - 1))
   }
 
+  const toggleBest = () => setLineStep(inLine ? null : 0)
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.altKey || e.metaKey) return
+      if ((e.target instanceof HTMLInputElement && e.target.type === 'range') || e.ctrlKey || e.altKey || e.metaKey) return
       if (e.key === 'ArrowLeft') step(-1)
       else if (e.key === 'ArrowRight') step(1)
       else if (e.key === 'Home') go(0)
       else if (e.key === 'End') go(plies.length)
+      else if (e.key === 'b' && (inLine || missedBest)) toggleBest()
       else if (e.key === 'Escape') setLineStep(null)
       else return
       e.preventDefault()
@@ -127,8 +132,8 @@ function Viewer({ review }: { review: Review }) {
   const from = shown?.uci.slice(0, 2)
   const to = shown?.uci.slice(2, 4)
   const best = current?.line[0]
-  const showBest = !inLine && best && best.uci !== current.uci && current.label !== 'book'
-  const highlight = { backgroundColor: 'rgba(255, 213, 79, 0.5)' }
+  const missedBest = best && best.uci !== current.uci
+  const highlight = { backgroundColor: 'color-mix(in srgb, var(--label) 60%, transparent)' }
   const file = to ? to.charCodeAt(0) - 97 : 0
   const rank = to ? Number(to[1]) - 1 : 0
 
@@ -150,7 +155,7 @@ function Viewer({ review }: { review: Review }) {
         </div>
         <div className="board-column">
           {player(flipped ? 'white' : 'black')}
-          <div className="board">
+          <div className={`board ${inLine ? 'best' : current?.label ?? ''}`}>
             <Chessboard options={{
               id: 'review',
               position: shown?.fen ?? review.startFen,
@@ -158,10 +163,14 @@ function Viewer({ review }: { review: Review }) {
               allowDragging: false,
               allowDrawingArrows: false,
               animationDurationInMs: 150,
+              pieces,
+              boardStyle: { borderRadius: 5, overflow: 'hidden' },
               darkSquareStyle: { backgroundColor: '#739552' },
               lightSquareStyle: { backgroundColor: '#ebecd0' },
+              darkSquareNotationStyle: { color: '#ebecd0', fontWeight: 700 },
+              lightSquareNotationStyle: { color: '#5d7a41', fontWeight: 700 },
               squareStyles: from && to ? { [from]: highlight, [to]: highlight } : {},
-              arrows: showBest
+              arrows: arrow && missedBest && !inLine
                 ? [{ startSquare: best.uci.slice(0, 2), endSquare: best.uci.slice(2, 4), color: '#3f7d0f' }] : [],
             }} />
             {current && !inLine && (
@@ -177,6 +186,13 @@ function Viewer({ review }: { review: Review }) {
             <button onClick={() => step(-1)} aria-label="Previous move">‹</button>
             <button onClick={() => step(1)} aria-label="Next move">›</button>
             <button onClick={() => go(plies.length)} aria-label="Go to end">»</button>
+            <label>
+              <input type="checkbox" checked={arrow} onChange={(e) => {
+                setArrow(e.target.checked)
+                localStorage.setItem('arrow', e.target.checked ? 'on' : 'off')
+              }} />
+              Best-move arrow
+            </label>
             <button onClick={() => setFlipped(!flipped)}>Flip board</button>
           </div>
         </div>
@@ -203,8 +219,12 @@ function Viewer({ review }: { review: Review }) {
                 {current.line.map((s, i) => (
                   <button key={i} aria-pressed={i === lineStep} onClick={() => setLineStep(i)}>{s.san}</button>
                 ))}
-                {inLine && <button className="back" onClick={() => setLineStep(null)}>Back to game</button>}
               </p>
+              {(inLine || missedBest) && (
+                <button className="show-best" onClick={toggleBest}>
+                  {inLine ? 'Back to the game' : `Show best move: ${best?.san}`}
+                </button>
+              )}
             </>
           ) : (
             <>

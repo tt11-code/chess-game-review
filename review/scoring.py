@@ -1,13 +1,16 @@
 """Turn raw engine results into labels, accuracy, key moments and explanations."""
 import csv
+import json
 import math
 from functools import lru_cache
 from pathlib import Path
-from statistics import pstdev
+from statistics import mean
 
 import chess
 
 OPENINGS_DIR = Path(__file__).parent.parent / "openings"
+TUNED_PATH = Path(__file__).parent / "accuracy.json"  # written by retune.py
+TUNED = json.loads(TUNED_PATH.read_text())
 VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
 PHASES = ["opening", "middlegame", "endgame"]
 
@@ -21,7 +24,7 @@ COMPLETELY_WINNING = 0.90
 SACRIFICE_NET = 2  # a bishop for a pawn, or a rook for a minor piece
 
 
-# --- Lichess formulas (lila AccuracyPercent.scala, scalachess eval.scala) ---
+# --- Accuracy, starting from Lichess's formulas (lila AccuracyPercent.scala, scalachess eval.scala) ---
 
 def expected_points(line, colour=chess.WHITE):
     """Expected points for colour, 0 to 1, from a line scored for White."""
@@ -30,35 +33,32 @@ def expected_points(line, colour=chess.WHITE):
     return white if colour == chess.WHITE else 1 - white
 
 
-def move_accuracy(before, after):
-    if after >= before:
+def move_accuracy(loss, decay):
+    """Lichess's curve, with a decay tuned by retune.py."""
+    if loss <= 0:
         return 100.0
-    raw = 103.1668100711649 * math.exp(-0.04354415386753951 * (before - after) * 100) - 3.166924740191411
-    return max(0.0, min(100.0, raw + 1))
+    return max(0.0, min(100.0, 103.1668100711649 * math.exp(-decay * loss * 100) - 2.166924740191411))
+
+
+def move_losses(whites, turns, counted, colour):
+    """Expected points lost on each counted move. whites has one more entry than turns and counted."""
+    sign = 1 if colour == chess.WHITE else -1
+    return [max(0.0, sign * (whites[i] - whites[i + 1]))
+            for i, turn in enumerate(turns) if turn == colour and counted[i]]
+
+
+def accuracy(losses, decay=TUNED["decay"], power=TUNED["power"]):
+    """A plain average of the moves, curved so that it lands near chess.com's score. Perfect play is always 100."""
+    if not losses:
+        return None
+    return 100 * (mean(move_accuracy(loss, decay) for loss in losses) / 100) ** power
 
 
 def game_accuracy(whites, turns, counted):
-    """Accuracy per colour. whites has one more entry than turns and counted."""
-    size = min(max(2, min(8, len(turns) // 10)), len(whites))
-    windows = [whites[:size]] * (size - 2) + [whites[i:i + size] for i in range(len(whites) - size + 1)]
     result = {}
     for colour in chess.COLORS:
-        scores = []
-        for i, turn in enumerate(turns):
-            if turn != colour or not counted[i]:
-                continue
-            before, after = whites[i], whites[i + 1]
-            if colour == chess.BLACK:
-                before, after = 1 - before, 1 - after
-            weight = max(0.5, min(12, pstdev(windows[i]) * 100))
-            scores.append((move_accuracy(before, after), weight))
-        name = chess.COLOR_NAMES[colour]
-        if not scores:
-            result[name] = None
-            continue
-        weighted = sum(a * w for a, w in scores) / sum(w for _, w in scores)
-        harmonic = len(scores) / sum(1 / max(1, a) for a, _ in scores)
-        result[name] = round((weighted + harmonic) / 2, 1)
+        score = accuracy(move_losses(whites, turns, counted, colour))
+        result[chess.COLOR_NAMES[colour]] = None if score is None else round(score, 1)
     return result
 
 
@@ -209,6 +209,16 @@ def final_line(board):
     if board.is_checkmate():
         return {"cp": None, "mate": -1 if board.turn == chess.WHITE else 1, "over": True}
     return {"cp": 0, "mate": None}
+
+
+def losses_by_colour(game, positions):
+    """What accuracy() needs for each side, straight from the raw results."""
+    boards = [game.board(), *(node.board() for node in game.mainline())]
+    whites = [expected_points(lines[0] if lines else final_line(board)) for lines, board in zip(positions, boards)]
+    turns = [board.turn for board in boards[:-1]]
+    counted = [board.legal_moves.count() > 1 for board in boards[:-1]]
+    return {name: move_losses(whites, turns, counted, colour)
+            for colour, name in ((chess.WHITE, "white"), (chess.BLACK, "black"))}
 
 
 def eval_text(line):

@@ -10,6 +10,11 @@ then opens http://127.0.0.1:8765. Close the window to stop it.
 
 You need Windows, Python 3.12 and Node.js.
 
+## Match chess.com's accuracy more closely
+
+After chess.com has reviewed 50 or so more of your games, double-click **Retune Accuracy.bat**. It analyses them
+(about a minute each), then changes the formula only if that does better on games it wasn't tuned on.
+
 ## How it works
 
 | File | Job |
@@ -24,16 +29,18 @@ You need Windows, Python 3.12 and Node.js.
 Only raw engine results are saved, so changing a rule in `scoring.py` updates every old review without
 re-analysing it. Restart the app after changing it.
 
-Best to Blunder use chess.com's published cutoffs. Accuracy uses Lichess's formula. Brilliant, Great and Miss
+Best to Blunder use chess.com's published cutoffs. Accuracy starts from Lichess's formula, tuned to land near
+chess.com's scores (`review/accuracy.json`). Brilliant, Great and Miss
 follow our own approximations, so they won't always match chess.com.
 
 ## For development
 
     .venv\Scripts\python -m unittest discover tests
-    .venv\Scripts\python compare_accuracy.py USERNAME 20    # our accuracy against chess.com's
+    .venv\Scripts\python retune.py 0                         # accuracy report without analysing new games
     cd web && npm run dev                                   # live page, with the app also running
 
 ## Credits
 
-Stockfish (GPL-3.0, downloaded separately), python-chess (GPL-3.0), react-chessboard (MIT) and
-lichess-org/chess-openings (CC0, copied into `openings/`).
+Stockfish (GPL-3.0, downloaded separately), python-chess (GPL-3.0), react-chessboard (MIT),
+lichess-org/chess-openings (CC0, copied into `openings/`) and the Staunty pieces by sadsnake1 (CC BY-NC-SA 4.0,
+non-commercial, copied into `web/src/pieces/`).
