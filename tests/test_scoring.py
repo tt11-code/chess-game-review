@@ -46,6 +46,10 @@ class Material(unittest.TestCase):
         self.assertTrue(scoring.is_sacrifice(greek_gift, chess.Move.from_uci("d3h7")))
         self.assertFalse(scoring.is_sacrifice(greek_gift, chess.Move.from_uci("e1g1")))
 
+    def test_queens_traded_on_different_squares_is_not_a_sacrifice(self):
+        board = chess.Board("r1b1kb1r/ppp3pp/5n2/3QP3/7q/8/PPPB2PP/RN2KBNR w KQkq - 0 1")
+        self.assertFalse(scoring.is_sacrifice(board, chess.Move.from_uci("g2g3")))
+
     def test_even_trade_is_not_a_sacrifice(self):
         board = chess.Board("3qk3/8/8/8/8/8/8/3QK3 w - - 0 1")
         self.assertFalse(scoring.is_sacrifice(board, chess.Move.from_uci("d1d8")))

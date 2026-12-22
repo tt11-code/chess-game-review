@@ -115,11 +115,16 @@ def exchange_gain(board, square):
 
 
 def is_sacrifice(board, move):
-    """After move, the opponent can win a piece for clearly less than it is worth."""
+    """After move, the opponent can take a piece and we can't win enough back straight away, on any square."""
     taken = captured_value(board, move)
     after = pushed(board, move)
     pieces = after.occupied_co[board.turn] & ~after.pawns & ~after.kings
-    return any(exchange_gain(after, square) - taken >= SACRIFICE_NET for square in chess.SquareSet(pieces))
+    for capture in after.generate_legal_moves(to_mask=pieces):
+        reply = pushed(after, capture)
+        won_back = max(exchange_gain(reply, square) for square in chess.SquareSet(reply.occupied_co[not board.turn]))
+        if captured_value(after, capture) - won_back - taken >= SACRIFICE_NET:
+            return True
+    return False
 
 
 def balance(board, colour):
@@ -191,7 +196,7 @@ def explain(ply, label, board, best_pv, next_pv, left_book):
         played = line_balance(after, next_pv, board.turn) - now
         wanted = line_balance(board, best_pv, board.turn) - now
         if played < 0 and played < wanted:
-            parts.append(f"The engine's line then loses {points(-played)}.")
+            parts.append(f"This move loses {points(-played)}.")
         elif wanted > 0 and played < wanted:
             parts.append(f"The best line wins {points(wanted)}.")
     return " ".join(parts)

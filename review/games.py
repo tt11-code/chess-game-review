@@ -16,7 +16,7 @@ def parse(pgn):
     if game.headers.get("Variant", "Standard").lower() not in ("standard", "chess", "from position"):
         raise BadPgn("Only standard chess is supported.")
     if game.errors:
-        raise BadPgn(f"The PGN has a move that can't be read: {game.errors[0]}")
+        raise BadPgn(f"The PGN has a move that can't be read ({str(game.errors[0]).split(' in ')[0]}).")
     moves = list(game.mainline_moves())
     if not moves or not all(moves):
         raise BadPgn("That PGN has no moves to review.")
