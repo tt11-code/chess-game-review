@@ -1,0 +1,70 @@
+{
+  "name": "game-review",
+  "productName": "Game Review",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reviews your chess.com games on your own computer",
+  "author": "tt11-code",
+  "main": "main.js",
+  "scripts": {
+    "dist": "electron-builder --publish never",
+    "check": "node check.mjs"
+  },
+  "build": {
+    "appId": "io.github.tt11code.gamereview",
+    "artifactName": "Game-Review-${version}-${os}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "."
+    },
+    "files": [
+      "main.js"
+    ],
+    "extraResources": [
+      {
+        "from": "build/server/game-review-server",
+        "to": "server"
+      },
+      {
+        "from": "../engine",
+        "to": "engine",
+        "filter": [
+          "stockfish",
+          "stockfish.exe"
+        ]
+      },
+      {
+        "from": "licenses",
+        "to": "licenses"
+      }
+    ],
+    "electronLanguages": [
+      "en-US",
+      "en"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "createDesktopShortcut": "always"
+    },
+    "mac": {
+      "target": "dmg",
+      "icon": "icon.png",
+      "category": "public.app-category.board-games",
+      "identity": "-",
+      "hardenedRuntime": false
+    },
+    "linux": {
+      "target": "AppImage",
+      "icon": "icon.png",
+      "category": "Game"
+    }
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "1.66.1"
+  }
+}

@@ -23,7 +23,8 @@ MIN_OPENING = 5  # openings with fewer games are grouped together
 PER = 40  # moves
 
 # Measurements are saved, because scoring hundreds of games takes a while. A changed rule makes them stale.
-VERSION = hashlib.sha256(b"".join(Path(p).read_bytes() for p in (__file__, scoring.__file__, scoring.TUNED_PATH))).hexdigest()
+_RULES = b"".join(Path(p).with_suffix(".py").read_bytes() for p in (__file__, scoring.__file__))
+VERSION = hashlib.sha256(_RULES + json.dumps(scoring.TUNED).encode()).hexdigest()
 _measuring = threading.Lock()
 
 

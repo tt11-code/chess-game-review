@@ -1,10 +1,12 @@
 """Run Stockfish over a game and return raw results, with no judgement about the moves."""
 import os
+import sys
 from pathlib import Path
 
 import chess.engine
 
-ENGINE_PATH = Path(__file__).parent.parent / "engine" / "stockfish.exe"
+ENGINE_NAME = "stockfish.exe" if sys.platform == "win32" else "stockfish"
+ENGINE_PATH = Path(os.environ.get("STOCKFISH_PATH") or Path(__file__).parent.parent / "engine" / ENGINE_NAME)
 SECONDS_PER_POSITION = 0.75
 PV_LENGTH = 12
 ATTEMPTS = 3

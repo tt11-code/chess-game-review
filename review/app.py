@@ -177,7 +177,9 @@ def read_stats():
 
 
 def bulk_state():
-    return jsonify(total=bulk["total"], left=len(bulk["waiting"]), failed=bulk["failed"])
+    """busy covers a single opened game too, for the desktop app's question before closing."""
+    return jsonify(total=bulk["total"], left=len(bulk["waiting"]), failed=bulk["failed"],
+                   busy=any("error" not in state for state in list(progress.values())))
 
 
 @app.get("/api/bulk")

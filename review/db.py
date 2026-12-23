@@ -3,9 +3,10 @@ measures only caches them for the stats page, until a rule changes."""
 import json
 import sqlite3
 from contextlib import closing
-from pathlib import Path
 
-DB_PATH = Path(__file__).parent.parent / "data" / "reviews.db"
+from .paths import DATA
+
+DB_PATH = DATA / "reviews.db"
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS games (
@@ -20,7 +21,7 @@ CREATE TABLE IF NOT EXISTS measures (id TEXT PRIMARY KEY, version TEXT NOT NULL,
 
 
 def _run(sql, args=()):
-    DB_PATH.parent.mkdir(exist_ok=True)
+    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(DB_PATH, timeout=10)) as con, con:
         con.row_factory = sqlite3.Row
         con.executescript(SCHEMA)

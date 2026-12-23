@@ -88,7 +88,7 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
       body: JSON.stringify(body),
     })
   } catch {
-    throw new Error('The Game Review server is not running. Start it again, then retry.')
+    throw new Error('Game Review has stopped. Close it and open it again.')
   }
   const data = await response.json().catch(() => ({}))
   if (!response.ok) throw new Error(data.error ?? `Something went wrong (${response.status}).`)

@@ -1,0 +1,37 @@
+# Builds the Mac and Linux apps and adds them to the release for the current version. Started by hand, because Mac
+# minutes use up the free allowance ten times faster. Create the release first, with the Windows installer.
+name: Desktop apps
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            check: node check.mjs "dist/mac-arm64/Game Review.app/Contents/MacOS/Game Review"
+            file: dmg
+          - os: ubuntu-22.04 # older on purpose, so that the app also runs on older systems
+            check: xvfb-run -a node check.mjs dist/linux-unpacked/game-review
+            file: AppImage
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: python -m pip install -r desktop/requirements.txt
+      - run: python -m unittest discover tests
+      - run: python desktop/build.py
+      - run: ${{ matrix.check }}
+        working-directory: desktop
+      - if: runner.os == 'macOS'
+        run: codesign --verify --deep --strict "desktop/dist/mac-arm64/Game Review.app"
+      - run: gh release upload "v$(node -p "require('./desktop/package.json').version")" desktop/dist/*.${{ matrix.file }} --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}

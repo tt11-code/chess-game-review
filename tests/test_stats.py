@@ -71,7 +71,7 @@ class Bulk(unittest.TestCase):
                 time.sleep(0.05)
             self.assertEqual(analysed, ["0", "1", "2"])
             self.assertEqual(sorted(g["reviewed"] for g in db.all_games()), [0, 1, 1])
-            self.assertEqual(client.get("/api/bulk").json, {"total": 0, "left": 0, "failed": 0})
+            self.assertEqual(client.get("/api/bulk").json, {"total": 0, "left": 0, "failed": 0, "busy": False})
             self.assertEqual(client.post("/api/bulk", json={"months": 7}).status_code, 400)
 
 

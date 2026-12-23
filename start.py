@@ -5,6 +5,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tarfile
 import threading
 import urllib.request
 import webbrowser
@@ -15,25 +16,37 @@ from review.engine import ENGINE_PATH
 
 WEB = Path(__file__).parent / "web"
 HOST, PORT = "127.0.0.1", 8765
-STOCKFISH_URL = ("https://github.com/official-stockfish/Stockfish/releases/download/sf_19/"
-                 "stockfish-windows-x86-64-universal.zip")
-STOCKFISH_SHA256 = "3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7"
+STOCKFISH_URL = "https://github.com/official-stockfish/Stockfish/releases/download/sf_19/"
+STOCKFISH = {  # sys.platform -> (file, SHA-256)
+    "win32": ("stockfish-windows-x86-64-universal.zip",
+              "3c8bf1f9ea66a09350a40df4f632288285ac206d99f33ab5842c408fc30b48a7"),
+    "darwin": ("stockfish-macos-universal.tar.gz",
+               "a1f0e3bcc5a6927a11fe6fc8e54a779754645f3c2bae2cf13420fd1957adaa77"),
+    "linux": ("stockfish-linux-x86-64-universal.tar.gz",
+              "9defc0d4e55d49c65a6d042f3e571a39fcea499ade6dbe741b53b8c65e03611f"),
+}
 
 
 def install_stockfish():
     if ENGINE_PATH.exists():
         return
     print("Downloading Stockfish 19 (78 MB)...")
-    with urllib.request.urlopen(STOCKFISH_URL, timeout=60) as response:
+    name, sha256 = STOCKFISH[sys.platform]
+    with urllib.request.urlopen(STOCKFISH_URL + name, timeout=60) as response:
         data = response.read()
-    if hashlib.sha256(data).hexdigest() != STOCKFISH_SHA256:
+    if hashlib.sha256(data).hexdigest() != sha256:
         sys.exit("The Stockfish download did not match its expected checksum. Please try again.")
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
-        exe = next(name for name in archive.namelist() if name.endswith(".exe"))
-        ENGINE_PATH.parent.mkdir(exist_ok=True)
-        partial = ENGINE_PATH.with_suffix(".part")
-        partial.write_bytes(archive.read(exe))
-        partial.replace(ENGINE_PATH)
+    if name.endswith(".zip"):
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            files = {i.filename: archive.read(i) for i in archive.infolist()}
+    else:
+        with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+            files = {i.name: archive.extractfile(i).read() for i in archive if i.isfile()}
+    ENGINE_PATH.parent.mkdir(exist_ok=True)
+    partial = ENGINE_PATH.with_suffix(".part")
+    partial.write_bytes(max(files.values(), key=len))  # the engine is by far the largest file
+    partial.chmod(0o755)
+    partial.replace(ENGINE_PATH)
 
 
 def build_web():

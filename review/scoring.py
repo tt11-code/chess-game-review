@@ -8,9 +8,11 @@ from statistics import mean
 
 import chess
 
+from .paths import DATA
+
 OPENINGS_DIR = Path(__file__).parent.parent / "openings"
-TUNED_PATH = Path(__file__).parent / "accuracy.json"  # written by retune.py
-TUNED = json.loads(TUNED_PATH.read_text())
+TUNED_PATH = DATA / "accuracy.json"  # written by retune.py, and used instead of the settings that come with the app
+TUNED = json.loads((TUNED_PATH if TUNED_PATH.exists() else Path(__file__).parent / "accuracy.json").read_text())
 VALUES = {chess.PAWN: 1, chess.KNIGHT: 3, chess.BISHOP: 3, chess.ROOK: 5, chess.QUEEN: 9, chess.KING: 100}
 PHASES = ["opening", "middlegame", "endgame"]
 

@@ -60,7 +60,7 @@ function BulkReview({ bulk, busy, onStart, onStop }: {
         {bulk.left ? (
           <>
             <progress aria-label="Games reviewed" value={done} max={bulk.total} />
-            <p role="status">{done} of {bulk.total} done, about a minute each. Keep the black window open.{failed}</p>
+            <p role="status">{done} of {bulk.total} done, about a minute each. Keep Game Review open.{failed}</p>
           </>
         ) : bulk.total ? <p role="status">Finished: {done - bulk.failed} reviewed.{failed}</p>
           : <p>Works through your unreviewed games in the background and fills in your stats.</p>}

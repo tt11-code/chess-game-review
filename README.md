@@ -3,12 +3,21 @@
 Reviews chess.com games on your own computer with Stockfish: move labels, accuracy, an evaluation graph,
 key moments and the engine's better line.
 
-## Start it
+## Install it
 
-Double-click **Game Review.bat**. The first run installs what is missing, including Stockfish 19 (78 MB),
-then opens http://127.0.0.1:8765. Close the window to stop it.
+Get the file for your computer from this repo's Releases page. Nothing else is needed.
 
-You need Windows, Python 3.12 and Node.js.
+| Computer | File | First time |
+|---|---|---|
+| Windows | `.exe` | If Windows warns you, choose **More info**, then **Run anyway** |
+| Mac with an Apple chip | `.dmg` | Drag the app to Applications and open it. When it is blocked, go to System Settings, **Privacy & Security**, and choose **Open Anyway** |
+| Linux (x86-64) | `.AppImage` | Make it executable, then open it |
+
+To update, install the new version over the old one. Your games are kept in the usual place for app data, outside the
+app: `%APPDATA%\Game Review`, `~/Library/Application Support/Game Review` or `~/.config/Game Review`.
+
+**Without installing (Windows):** double-click `Game Review.bat`, which needs Python 3.12 and Node.js and uses the
+same games. It shows errors in its window, so it also helps when the app won't start.
 
 ## See your progress
 
@@ -29,15 +38,17 @@ After chess.com has reviewed 50 or so more of your games, double-click **Retune 
 | `review/engine.py` | Runs Stockfish on every position (0.75 seconds each, top two moves) |
 | `review/scoring.py` | Turns raw results into labels, accuracy and explanations. **All the rules are here.** |
 | `review/stats.py` | Turns reviewed games and chess.com results into trends |
-| `review/db.py` | Saves games and raw results in `data/reviews.db` |
+| `review/db.py` | Saves games and raw results in `reviews.db` |
 | `review/app.py` | Local web server |
+| `review/paths.py` | Where games are saved |
 | `web/` | React page |
+| `desktop/` | The Electron window, and the installers |
 
 Only raw engine results are saved, so changing a rule in `scoring.py` updates every old review without
 re-analysing it. Restart the app after changing it.
 
 Best to Blunder use chess.com's published cutoffs. Accuracy starts from Lichess's formula, tuned to land near
-chess.com's scores (`review/accuracy.json`). Brilliant, Great and Miss
+chess.com's scores (`review/accuracy.json`, or `accuracy.json` beside your games after a retune). Brilliant, Great and Miss
 follow our own approximations, so they won't always match chess.com.
 
 ## For development
@@ -46,8 +57,27 @@ follow our own approximations, so they won't always match chess.com.
     .venv\Scripts\python retune.py 0                         # accuracy report without analysing new games
     cd web && npm run dev                                   # live page, with the app also running
 
+### Build the desktop app
+
+    .venv\Scripts\python -m pip install -r desktop/requirements.txt
+    .venv\Scripts\python desktop/build.py                   # the installer for this computer, in desktop/dist
+    cd desktop && npm run check -- "dist/win-unpacked/Game Review.exe"
+
+For a new version, change the number in `desktop/package.json`, create a release called `v` plus that number with the
+Windows installer, then run the **Desktop apps** workflow. It adds the Mac and Linux files.
+
+## Sharing it
+
+This is a private project for one person. Before giving it to anyone else:
+
+- Publish the source under GPL-3.0, because it uses python-chess.
+- Replace the Maestro pieces and the icon. Their licence is non-commercial, which doesn't fit with GPL.
+- Start a new repo without this one's history, which contains a personal email address.
+- Read chess.com's terms again, and include the full licence text of every part listed in
+  `desktop/licenses/CREDITS.md`.
+
 ## Credits
 
-Stockfish (GPL-3.0, downloaded separately), python-chess (GPL-3.0), react-chessboard (MIT),
+Stockfish (GPL-3.0), python-chess (GPL-3.0), react-chessboard (MIT),
 lichess-org/chess-openings (CC0, copied into `openings/`) and the Maestro pieces by sadsnake1, recoloured (CC BY-NC-SA 4.0,
 non-commercial, copied into `web/src/pieces/`).
