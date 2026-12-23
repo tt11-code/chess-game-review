@@ -49,5 +49,5 @@ follow our own approximations, so they won't always match chess.com.
 ## Credits
 
 Stockfish (GPL-3.0, downloaded separately), python-chess (GPL-3.0), react-chessboard (MIT),
-lichess-org/chess-openings (CC0, copied into `openings/`) and the Staunty pieces by sadsnake1 (CC BY-NC-SA 4.0,
+lichess-org/chess-openings (CC0, copied into `openings/`) and the Maestro pieces by sadsnake1, recoloured (CC BY-NC-SA 4.0,
 non-commercial, copied into `web/src/pieces/`).

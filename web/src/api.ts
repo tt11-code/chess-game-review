@@ -95,4 +95,9 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   return data
 }
 
+/** The colour class for a number: good, alright or bad. Judged as displayed, so a shown 75 is never coloured as 74.6. */
+export const tier = (shown: number, good: number, alright: number) =>
+  shown >= good ? 'high' : shown >= alright ? 'middle' : 'low'
+export const accuracyTier = (accuracy: number) => tier(Math.round(accuracy), 75, 55)
+
 export const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))

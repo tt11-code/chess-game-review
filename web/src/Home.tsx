@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, messageOf, type Accuracy, type Bulk, type ListedGame, type SavedGame, type Summary } from './api'
+import { accuracyTier, api, messageOf, type Accuracy, type Bulk, type ListedGame, type SavedGame, type Summary } from './api'
 
 const open = (id: string) => { location.hash = `/review/${id}` }
 
@@ -37,7 +37,7 @@ function Row({ game, username, note, disabled, onOpen }: {
         <span className="when">{timeText(game.timeControl)}<small>{game.date}</small></span>
         <span className="note">
           {accuracy != null ? (
-            <span className={`score ${accuracy >= 75 ? 'high' : accuracy >= 55 ? 'middle' : 'low'}`}>
+            <span className={`score ${accuracyTier(accuracy)}`}>
               {Math.round(accuracy)}<small>accuracy</small>
             </span>
           ) : note ?? (game.reviewed ? 'Reviewed' : <span className="review-it">Review</span>)}

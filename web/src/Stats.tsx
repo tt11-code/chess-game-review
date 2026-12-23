@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { api, messageOf, type Group, type Point, type TimeClass, type Trends } from './api'
+import { accuracyTier, api, messageOf, tier, type Group, type Label, type Point, type TimeClass, type Trends } from './api'
 import { Icon, LABELS } from './ReviewPage'
 
 const RANGES = [[30, '30 days'], [90, '90 days'], [0, 'All time']] as const
+// Per 40 moves. Good is about how often players rated 1100 and up do it in the games we analysed.
+const FEWER_IS_BETTER: Partial<Record<Label, [good: number, alright: number]>> = {
+  blunder: [1.4, 2.5], mistake: [1.2, 2.2], miss: [0.5, 1.2],
+}
 const HEIGHT = 220
 const EDGE = { left: 38, right: 46, top: 12, bottom: 26 }
 
@@ -10,6 +14,11 @@ const day = (date: string, year = false) => new Date(`${date}T12:00`).toLocaleDa
   day: 'numeric', month: 'short', ...(year && { year: 'numeric' }),
 })
 const percent = (part: number, whole: number) => `${Math.round((100 * part) / whole)}%`
+const winTier = (g: { wins: number; games: number }) => tier(Math.round((100 * g.wins) / g.games), 55, 45)
+function labelTier(label: Label, rate: number | null) {
+  const limits = FEWER_IS_BETTER[label]
+  return limits && rate !== null ? tier(-rate, -limits[0], -limits[1]) : undefined
+}
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 function linePath(line: (number | null)[], x: (i: number) => number, y: (v: number) => number) {
@@ -105,8 +114,10 @@ const Groups = ({ rows, first }: { rows: Group[]; first: string }) => (
             <span className="phase">{g.name}</span>
           </th>
           <td>{g.games}</td>
-          <td>{percent(g.wins, g.games)}</td>
-          <td title={`From ${plural(g.reviewed, 'reviewed game')}`}>{g.accuracy === null ? '–' : Math.round(g.accuracy)}</td>
+          <td><b className={winTier(g)}>{percent(g.wins, g.games)}</b></td>
+          <td title={`From ${plural(g.reviewed, 'reviewed game')}`}>
+            {g.accuracy === null ? '–' : <b className={accuracyTier(g.accuracy)}>{Math.round(g.accuracy)}</b>}
+          </td>
         </tr>
       ))}
     </tbody>
@@ -133,17 +144,25 @@ function Report({ t, name }: { t: Trends; name: TimeClass }) {
       <div className="tiles">
         <div className="box">
           <small>Accuracy{t.recent !== null && `, last ${plural(t.recentGames, 'game')}`}</small>
-          <b>{t.recent === null ? '–' : Math.round(t.recent)}</b>
+          {t.recent === null ? <b>–</b> : <b className={accuracyTier(t.recent)}>{Math.round(t.recent)}</b>}
           <small>{changeText(t)}</small>
         </div>
         <div className="box">
           <small><span className="phase">{name}</span> rating</small>
           <b>{ratings.at(-1) ?? '–'}</b>
-          <small>{back > 0 && `${moved === 0 ? 'No change' : `${moved > 0 ? 'Up' : 'Down'} ${Math.abs(moved)}`} over the last ${back === 1 ? 'game' : `${back} games`}`}</small>
+          <small>
+            {back > 0 && (
+              <>
+                {moved === 0 ? 'No change'
+                  : <span className={moved > 0 ? 'high' : 'low'}>{moved > 0 ? 'Up' : 'Down'} {Math.abs(moved)}</span>}
+                {' '}over the last {back === 1 ? 'game' : `${back} games`}
+              </>
+            )}
+          </small>
         </div>
         <div className="box">
           <small>Win rate</small>
-          <b>{percent(t.wins, t.games)}</b>
+          <b className={winTier(t)}>{percent(t.wins, t.games)}</b>
           <small>{t.wins} of {plural(t.games, 'game')} won</small>
         </div>
       </div>
@@ -186,7 +205,7 @@ function Report({ t, name }: { t: Trends; name: TimeClass }) {
                   <tr key={l.label}>
                     <th scope="row"><Icon label={l.label} />{LABELS[l.label][0]}</th>
                     <td className="wide"><Spark line={l.line} /></td>
-                    <td><b>{l.recent?.toFixed(1) ?? '–'}</b></td>
+                    <td><b className={labelTier(l.label, l.recent)}>{l.recent?.toFixed(1) ?? '–'}</b></td>
                     <td>{l.before?.toFixed(1) ?? '–'}</td>
                   </tr>
                 ))}
@@ -203,8 +222,8 @@ function Report({ t, name }: { t: Trends; name: TimeClass }) {
               {t.phases.map((p) => (
                 <div className="bar" key={p.name} title={`From ${plural(p.games, 'game')}`}>
                   <span className="phase">{p.name}</span>
-                  <div><i style={{ width: `${p.accuracy}%` }} /></div>
-                  <b>{Math.round(p.accuracy)}</b>
+                  <div className={accuracyTier(p.accuracy)}><i style={{ width: `${p.accuracy}%` }} /></div>
+                  <b className={accuracyTier(p.accuracy)}>{Math.round(p.accuracy)}</b>
                 </div>
               ))}
             </section>
