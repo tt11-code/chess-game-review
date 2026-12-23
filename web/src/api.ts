@@ -28,7 +28,7 @@ export type Summary = {
   termination: string | null
 }
 
-export type SavedGame = Summary & { id: string; reviewed: boolean }
+export type SavedGame = Summary & { id: string; reviewed: boolean; accuracy: Accuracy | null }
 
 export type ListedGame = SavedGame & {
   pgn: string
@@ -50,6 +50,32 @@ export type Review = Summary & {
   username: string | null
   chesscomAccuracy: Accuracy | null
 }
+
+export type Point = {
+  id: string; date: string; opponent: string; result: string; color: Color; value: number
+}
+export type Group = { name: string; games: number; wins: number; accuracy: number | null; reviewed: number }
+export type Trends = {
+  games: number
+  wins: number
+  reviewed: number
+  counted: number
+  recent: number | null
+  recentGames: number
+  before: number | null
+  beforeGames: number
+  change: 'up' | 'down' | 'same' | 'unknown'
+  accuracy: Point[]
+  accuracyLine: (number | null)[]
+  rating: Point[]
+  labels: { label: Label; recent: number | null; before: number | null; line: (number | null)[] }[]
+  phases: { name: string; accuracy: number; games: number }[]
+  colors: Group[]
+  openings: Group[]
+}
+export type TimeClass = 'blitz' | 'rapid'
+
+export type Bulk = { total: number; left: number; failed: number }
 
 export type ReviewState = { review?: Review; progress?: { done: number; total: number } }
 

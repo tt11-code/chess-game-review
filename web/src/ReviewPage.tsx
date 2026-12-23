@@ -3,7 +3,7 @@ import { Chessboard } from 'react-chessboard'
 import { pieces } from './pieces'
 import { api, messageOf, type Color, type Label, type Review, type ReviewState } from './api'
 
-const LABELS: Record<Label, [name: string, icon: string]> = {
+export const LABELS: Record<Label, [name: string, icon: string]> = {
   brilliant: ['Brilliant', '!!'],
   great: ['Great', '!'],
   best: ['Best', '★'],
@@ -20,7 +20,7 @@ const LABEL_ORDER = Object.keys(LABELS) as Label[]
 const ON_GRAPH: Label[] = ['brilliant', 'great', 'inaccuracy', 'mistake', 'miss', 'blunder']
 const COLORS: Color[] = ['white', 'black']
 
-const Icon = ({ label }: { label: Label }) => (
+export const Icon = ({ label }: { label: Label }) => (
   <span className={`icon ${label}`} role="img" aria-label={LABELS[label][0]} title={LABELS[label][0]}>
     {LABELS[label][1]}
   </span>

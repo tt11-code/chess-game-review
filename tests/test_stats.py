@@ -1,0 +1,79 @@
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from review import app as web, chesscom, db, stats
+
+PGN = '[White "Me"]\n[Black "You"]\n[Link "https://www.chess.com/game/live/{}"]\n\n1. e4 e5 2. Nc3 *'
+
+
+def played(n, accuracy=70, moves=20, blunders=1, result="Win", opening="Vienna Game", color="white"):
+    measure = accuracy is not None and {
+        "accuracy": accuracy, "moves": moves, "phases": {"opening": accuracy},
+        "labels": {label: blunders if label == "blunder" else 0 for label in stats.LABELS}}
+    return {"id": str(n), "date": "2026-12-01", "color": color, "opponent": "You", "rating": 200 + n, "rated": True,
+            "result": result, "opening": opening, "measure": measure or None}
+
+
+class Trends(unittest.TestCase):
+    def test_improvement_and_noise(self):
+        wobble = [-10, 10] * 10
+        flat = [played(i, 60 + w) for i, w in enumerate(wobble)]
+        self.assertEqual(stats.trends(flat + [played(i, 63 + w) for i, w in enumerate(wobble)])["change"], "same")
+        better = stats.trends(flat + [played(i, 80 + w) for i, w in enumerate(wobble)])
+        self.assertEqual((better["change"], better["recent"], better["before"]), ("up", 80, 60))
+        self.assertEqual(stats.trends(flat)["change"], "unknown")
+
+    def test_rates_and_lines(self):
+        t = stats.trends([played(i) for i in range(12)])
+        self.assertEqual(t["labels"][0]["recent"], 2)  # one blunder in 20 moves is two in 40
+        self.assertEqual(t["accuracyLine"], [None] * 9 + [70, 70, 70])
+
+    def test_short_and_unreviewed_games_only_count_for_results(self):
+        t = stats.trends([played(0), played(1, 5, moves=4, result="Loss"), played(2, None, result="Draw")])
+        self.assertEqual((t["games"], t["wins"], t["reviewed"], t["recent"], len(t["rating"])), (3, 1, 2, 70, 3))
+        self.assertIsNone(stats.trends([played(0, None)])["recent"])
+
+    def test_rare_openings_are_grouped(self):
+        t = stats.trends([played(i) for i in range(5)] + [played(9, opening="Bird Opening"), played(8, opening=None)])
+        self.assertEqual([(o["name"], o["games"]) for o in t["openings"]], [("Vienna Game", 5), ("Other", 2)])
+
+    def test_opening_family(self):
+        self.assertEqual(stats.opening_family(PGN.format(1)), "Vienna Game")
+
+
+class Bulk(unittest.TestCase):
+    def test_bulk_review(self):
+        """Newest first, one bad game doesn't stop the rest, and stopping leaves the others unsaved."""
+        listed = [{"pgn": PGN.format(n), "rules": "chess", "end_time": 9 - n} for n in range(4)]
+        analysed = []
+
+        def analyse(game, report):
+            analysed.append(game.headers["Link"][-1])
+            if analysed[-1] == "1":
+                raise RuntimeError("no engine")
+            if analysed[-1] == "2":
+                client.post("/api/bulk/stop", json={})
+            line = {"cp": 0, "mate": None, "pv": ["a2a3"]}
+            return [[line]] * 4
+
+        client = web.app.test_client()
+        with tempfile.TemporaryDirectory() as folder, patch.object(db, "DB_PATH", Path(folder) / "test.db"), \
+                patch.object(chesscom, "months", return_value=["2026/12"]), \
+                patch.object(chesscom, "games", return_value=listed), \
+                patch.object(web.engine, "analyse", analyse), patch.object(web.app.logger, "exception"):
+            db.set_username("Me")
+            self.assertEqual(client.post("/api/bulk", json={"months": 0}).json["total"], 4)
+            deadline = time.time() + 10
+            while time.time() < deadline and sum(g["reviewed"] for g in db.all_games()) < 2:
+                time.sleep(0.05)
+            self.assertEqual(analysed, ["0", "1", "2"])
+            self.assertEqual(sorted(g["reviewed"] for g in db.all_games()), [0, 1, 1])
+            self.assertEqual(client.get("/api/bulk").json, {"total": 0, "left": 0, "failed": 0})
+            self.assertEqual(client.post("/api/bulk", json={"months": 7}).status_code, 400)
+
+
+if __name__ == "__main__":
+    unittest.main()

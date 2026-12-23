@@ -1,4 +1,5 @@
-"""One SQLite file: raw games and raw engine results. Labels are always recalculated."""
+"""One SQLite file: raw games and raw engine results. Labels are always recalculated;
+measures only caches them for the stats page, until a rule changes."""
 import json
 import sqlite3
 from contextlib import closing
@@ -14,6 +15,7 @@ CREATE TABLE IF NOT EXISTS games (
     analysis TEXT,
     added TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS measures (id TEXT PRIMARY KEY, version TEXT NOT NULL, data TEXT NOT NULL);
 """
 
 
@@ -53,3 +55,16 @@ def save_analysis(game_id, positions):
 
 def all_games():
     return _run("SELECT id, pgn, analysis IS NOT NULL AS reviewed FROM games ORDER BY added DESC, rowid DESC")
+
+
+def measures(version):
+    return _run("SELECT id, data FROM measures WHERE version = ?", (version,))
+
+
+def unmeasured(version):
+    return _run("""SELECT id, pgn, analysis FROM games WHERE analysis IS NOT NULL
+                   AND id NOT IN (SELECT id FROM measures WHERE version = ?)""", (version,))
+
+
+def save_measure(game_id, version, data):
+    _run("INSERT OR REPLACE INTO measures VALUES (?, ?, ?)", (game_id, version, json.dumps(data)))

@@ -10,6 +10,12 @@ then opens http://127.0.0.1:8765. Close the window to stop it.
 
 You need Windows, Python 3.12 and Node.js.
 
+## See your progress
+
+**Stats** shows trends in accuracy, rating and mistakes, plus results by phase, colour and opening. Ratings and wins
+cover all your chess.com blitz and rapid games; accuracy only covers reviewed ones. **Review all** on the Games page
+works through the rest in the background, about a minute each, while the app is open.
+
 ## Match chess.com's accuracy more closely
 
 After chess.com has reviewed 50 or so more of your games, double-click **Retune Accuracy.bat**. It analyses them
@@ -22,6 +28,7 @@ After chess.com has reviewed 50 or so more of your games, double-click **Retune 
 | `review/chesscom.py` | Fetches games from chess.com's public API |
 | `review/engine.py` | Runs Stockfish on every position (0.75 seconds each, top two moves) |
 | `review/scoring.py` | Turns raw results into labels, accuracy and explanations. **All the rules are here.** |
+| `review/stats.py` | Turns reviewed games and chess.com results into trends |
 | `review/db.py` | Saves games and raw results in `data/reviews.db` |
 | `review/app.py` | Local web server |
 | `web/` | React page |

@@ -23,6 +23,10 @@ def parse(pgn):
     return game
 
 
+def read_headers(pgn):
+    return chess.pgn.read_headers(io.StringIO(pgn))
+
+
 def game_id(game):
     """The same chess.com game always gets the same ID, whether it was fetched or pasted."""
     h = game.headers

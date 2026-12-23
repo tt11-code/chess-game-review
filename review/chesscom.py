@@ -1,11 +1,13 @@
 """chess.com's public Published-Data API, called one request at a time."""
 import json
 import threading
+import time
 import urllib.error
 import urllib.request
 
 API = "https://api.chess.com/pub/player"
 _lock = threading.Lock()
+_past = {}  # (username, month) -> games, for months that are over
 
 
 class ChessComError(Exception):
@@ -35,5 +37,12 @@ def months(username):
 
 def games(username, month):
     """That month's games, newest first."""
-    found = _get(username, f"games/{month}")["games"]
-    return sorted((g for g in found if g.get("pgn")), key=lambda g: g["end_time"], reverse=True)
+    key = (username.lower(), month)
+    if key not in _past:
+        found = _get(username, f"games/{month}")["games"]
+        found = sorted((g for g in found if g.get("pgn")), key=lambda g: g["end_time"], reverse=True)
+        # A day late, because chess.com's months may not end at midnight UTC.
+        if month >= time.strftime("%Y/%m", time.gmtime(time.time() - 86400)):
+            return found
+        _past[key] = found
+    return _past[key]
