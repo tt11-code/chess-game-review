@@ -1,6 +1,7 @@
 """Trends across a player's chess.com games: accuracy, rating, mistakes, phases and openings."""
 import hashlib
 import json
+import logging
 import threading
 import time
 from collections import defaultdict
@@ -10,7 +11,6 @@ from pathlib import Path
 from statistics import mean, variance
 
 import chess
-import chess.pgn
 
 from . import chesscom, db, games, scoring
 
@@ -45,7 +45,12 @@ def measured():
     """{game id: measure()} for every reviewed game."""
     with _measuring:
         for row in db.unmeasured(VERSION):
-            db.save_measure(row["id"], VERSION, measure(games.parse(row["pgn"]), json.loads(row["analysis"])))
+            try:
+                measurement = measure(games.parse(row["pgn"]), json.loads(row["analysis"]))
+            except Exception:  # one bad game must not take the lists and stats of all the others down
+                logging.exception("Could not score game %s", row["id"])
+                continue
+            db.save_measure(row["id"], VERSION, measurement)
         return {row["id"]: json.loads(row["data"]) for row in db.measures(VERSION)}
 
 
@@ -66,7 +71,7 @@ def opening_family(pgn):
 def record(g, username, measures):
     """One chess.com game from the player's side."""
     mine, theirs = ("white", "black") if g["white"]["username"].lower() == username.lower() else ("black", "white")
-    game_id = games.game_id(chess.pgn.Game(games.read_headers(g["pgn"])))
+    game_id = games.pgn_id(g["pgn"])
     result = ("Win" if g[mine]["result"] == "win" else "Loss" if g[theirs]["result"] == "win" else "Draw")
     try:
         opening = opening_family(g["pgn"])

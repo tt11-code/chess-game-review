@@ -240,6 +240,15 @@ def playable(board, pv):
     return steps
 
 
+def clock(node):
+    """Seconds left, or None if the PGN doesn't say or the number is absurd."""
+    try:
+        seconds = node.clock()
+    except (OverflowError, ValueError):
+        return None
+    return seconds if seconds is not None and math.isfinite(seconds) else None
+
+
 def review(game, positions):
     known, names = openings()
     board = game.board()
@@ -281,7 +290,7 @@ def review(game, positions):
         plies.append({
             "san": board.san(move), "uci": move.uci(), "fen": after.fen(), "label": label,
             "number": board.fullmove_number, "color": chess.COLOR_NAMES[turn], "phase": phase,
-            "white": round(expected_points(reply), 4), "eval": eval_text(reply), "clock": node.clock(),
+            "white": round(expected_points(reply), 4), "eval": eval_text(reply), "clock": clock(node),
             "line": playable(board, best_pv),
             "text": explain(raw, label, board, best_pv, next_pv, was_book and not in_book and i > 0),
         })

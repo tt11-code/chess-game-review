@@ -59,12 +59,20 @@ follow our own approximations, so they won't always match chess.com.
 
 ### Build the desktop app
 
-    .venv\Scripts\python -m pip install -r desktop/requirements.txt
+    .venv\Scripts\python -m pip install --require-hashes -r desktop/requirements.txt
     .venv\Scripts\python desktop/build.py                   # the installer for this computer, in desktop/dist
     cd desktop && npm run check -- "dist/win-unpacked/Game Review.exe"
 
 For a new version, change the number in `desktop/package.json`, create a release called `v` plus that number with the
 Windows installer, then run the **Desktop apps** workflow. It adds the Mac and Linux files.
+
+### Update the Python packages
+
+`requirements.in` and `desktop/requirements.in` list what the app needs. The `.txt` files lock every package to an exact
+version and hash, and are made from them (`pip install uv` first):
+
+    uv pip compile --universal --python-version 3.12 --generate-hashes --upgrade requirements.in -o requirements.txt
+    uv pip compile --universal --python-version 3.12 --generate-hashes --upgrade desktop/requirements.in -o desktop/requirements.txt
 
 ## Sharing it
 

@@ -1,16 +1,24 @@
 """Reading PGNs: validation, identity and headers."""
 import hashlib
 import io
+from functools import lru_cache
 
 import chess.pgn
+
+
+MAX_MOVES = 1000  # by both sides together, and far longer than real games
 
 
 class BadPgn(ValueError):
     pass
 
 
+def _read(pgn):
+    return chess.pgn.read_game(io.StringIO(pgn.strip()))
+
+
 def parse(pgn):
-    game = chess.pgn.read_game(io.StringIO(pgn.strip()))
+    game = _read(pgn)
     if game is None:
         raise BadPgn("That doesn't look like a PGN.")
     if game.headers.get("Variant", "Standard").lower() not in ("standard", "chess", "from position"):
@@ -20,6 +28,8 @@ def parse(pgn):
     moves = list(game.mainline_moves())
     if not moves or not all(moves):
         raise BadPgn("That PGN has no moves to review.")
+    if len(moves) > MAX_MOVES:
+        raise BadPgn("That game is too long to review.")
     return game
 
 
@@ -28,13 +38,19 @@ def read_headers(pgn):
 
 
 def game_id(game):
-    """The same chess.com game always gets the same ID, whether it was fetched or pasted."""
+    """The same chess.com game always gets the same ID, whether it was fetched or pasted.
+    The moves are part of it, so a made-up game can't take a real one's place by copying its link."""
     h = game.headers
-    key = h.get("Link", "")
-    if "chess.com/" not in key:
-        key = "|".join([h.get("White", ""), h.get("Black", ""), h.get("Date", ""), h.get("UTCTime", ""),
-                        h.get("FEN", ""), *(m.uci() for m in game.mainline_moves())])
+    link = h.get("Link", "")
+    who = [link] if "chess.com/" in link else [h.get(k, "") for k in ("White", "Black", "Date", "UTCTime")]
+    key = "|".join([*who, h.get("FEN", ""), *(m.uci() for m in game.mainline_moves())])
     return hashlib.sha256(key.encode()).hexdigest()[:16]
+
+
+@lru_cache(maxsize=None)
+def pgn_id(pgn):
+    """game_id() of a PGN that may not be reviewable, such as a variant."""
+    return game_id(_read(pgn))
 
 
 def summary(headers):

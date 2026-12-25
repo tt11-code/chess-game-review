@@ -1,10 +1,12 @@
+import sqlite3
 import tempfile
 import time
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
-from review import app as web, chesscom, db, stats
+from review import app as web, chesscom, db, games, stats
 
 PGN = '[White "Me"]\n[Black "You"]\n[Link "https://www.chess.com/game/live/{}"]\n\n1. e4 e5 2. Nc3 *'
 
@@ -42,6 +44,32 @@ class Trends(unittest.TestCase):
 
     def test_opening_family(self):
         self.assertEqual(stats.opening_family(PGN.format(1)), "Vienna Game")
+
+
+class Database(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        changed = patch.object(db, "DB_PATH", Path(folder.name) / "test.db")
+        changed.start()
+        self.addCleanup(changed.stop)
+
+    def test_one_bad_game_does_not_break_the_rest(self):
+        good = [[{"cp": 0, "mate": None, "pv": ["a2a3"]}]] * 4
+        for n, positions in enumerate([good, good[:1]]):
+            db.add_game(str(n), PGN.format(n), None)
+            db.save_analysis(str(n), positions)
+        with self.assertLogs(level="ERROR"):
+            self.assertEqual(list(stats.measured()), ["0"])
+
+    def test_old_ids_are_updated_once(self):
+        with closing(sqlite3.connect(db.DB_PATH)) as con, con:
+            con.executescript(db.SCHEMA)
+            con.execute("INSERT INTO games (id, pgn, analysis) VALUES ('old', ?, '[1]')", (PGN.format(1),))
+        new = games.pgn_id(PGN.format(1))
+        self.assertEqual([(g["id"], g["reviewed"]) for g in db.all_games()], [(new, 1)])
+        db.add_game("kept", PGN.format(2), None)
+        self.assertEqual({g["id"] for g in db.all_games()}, {new, "kept"})
 
 
 class Bulk(unittest.TestCase):

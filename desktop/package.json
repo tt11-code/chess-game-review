@@ -1,7 +1,7 @@
 {
   "name": "game-review",
   "productName": "Game Review",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Reviews your chess.com games on your own computer",
   "author": "tt11-code",

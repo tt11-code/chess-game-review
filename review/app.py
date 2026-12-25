@@ -8,7 +8,7 @@ import threading
 from datetime import date
 from pathlib import Path
 
-import chess.pgn
+import chess
 from flask import Flask, jsonify, request
 
 from . import chesscom, db, engine, games, scoring, stats
@@ -75,6 +75,19 @@ def bad_pgn(e):
     return fail(str(e))
 
 
+@app.before_request
+def refuse_other_websites():
+    """Browsers say where a request comes from. A plain GET needs this check, because it sends no JSON."""
+    if request.path.startswith("/api/") and request.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site"):
+        return fail("Other websites can't use Game Review.", 403)
+
+
+@app.after_request
+def refuse_framing(response):
+    response.headers["X-Frame-Options"] = "DENY"  # another website could trick you into clicking a hidden button
+    return response
+
+
 def valid_username(name):
     return re.fullmatch(r"[A-Za-z0-9_-]{1,50}", name)
 
@@ -114,9 +127,8 @@ def read_games():
     measures = stats.measured()
     result = []
     for g in chesscom.games(username, month):
-        headers = games.read_headers(g["pgn"])
-        game_id = games.game_id(chess.pgn.Game(headers))
-        result.append({**games.summary(headers), "id": game_id, **reviewed(measures, game_id), "pgn": g["pgn"],
+        game_id = games.pgn_id(g["pgn"])
+        result.append({**games.summary(games.read_headers(g["pgn"])), "id": game_id, **reviewed(measures, game_id), "pgn": g["pgn"],
                        "supported": g["rules"] == "chess", "rules": g["rules"], "timeClass": g["time_class"],
                        "accuracies": g.get("accuracies")})
     return jsonify(games=result)
@@ -200,7 +212,7 @@ def start_bulk():
     found = {}
     for m in chesscom.months(username):
         for g in chesscom.games(username, m) if m >= first_month else []:
-            game_id = games.game_id(chess.pgn.Game(games.read_headers(g["pgn"])))
+            game_id = games.pgn_id(g["pgn"])
             if g["rules"] == "chess" and game_id not in done:
                 found[game_id] = (g["pgn"], g.get("accuracies"))
     with progress_lock:

@@ -94,6 +94,20 @@ class WholeGame(unittest.TestCase):
         link = '[Link "https://www.chess.com/game/live/1"]\n\n'
         self.assertEqual(games.game_id(games.parse(link + "1. e4 *")),
                          games.game_id(games.parse(link + "1. e4 {x} *")))
+        self.assertNotEqual(games.game_id(games.parse(link + "1. e4 *")), games.game_id(games.parse(link + "1. d4 *")))
+
+    def test_too_long(self):
+        shuffle = "Nf3 Nf6 Ng1 Ng8 "
+        self.assertTrue(games.parse(shuffle * 250))
+        with self.assertRaisesRegex(games.BadPgn, "too long"):
+            games.parse(shuffle * 250 + "e4")
+
+    def test_absurd_clocks(self):
+        for clock, want in [("0:01:05", 65), ("9" * 400 + ":00:00", None), ("9" * 5000 + ":00:00", None),
+                            ("0:00:" + "9" * 400, None)]:
+            game = games.parse(f"1. e4 {{[%clk {clock}]}} *")
+            result = scoring.review(game, [[line("e2e4", 0)], [line("e7e5", 0)]])
+            self.assertEqual(result["plies"][0]["clock"], want)
 
 
 class Engine(unittest.TestCase):
@@ -112,6 +126,13 @@ class Server(unittest.TestCase):
         self.assertEqual(client.get("/api/settings", headers={"Host": "evil.example"}).status_code, 400)
         self.assertEqual(client.get("/api/months?username=../x").status_code, 400)
         self.assertEqual(client.post("/api/reviews", data="{}", content_type="text/plain").status_code, 415)
+
+    def test_refuses_other_websites(self):
+        client = app.test_client()
+        for site, want in [("cross-site", 403), ("same-site", 403), ("same-origin", 400), ("none", 400)]:
+            response = client.get("/api/months?username=../x", headers={"Sec-Fetch-Site": site})
+            self.assertEqual(response.status_code, want, site)
+            self.assertEqual(response.headers["X-Frame-Options"], "DENY")
 
 
 if __name__ == "__main__":

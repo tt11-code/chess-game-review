@@ -4,6 +4,7 @@ import json
 import sqlite3
 from contextlib import closing
 
+from . import games
 from .paths import DATA
 
 DB_PATH = DATA / "reviews.db"
@@ -20,11 +21,24 @@ CREATE TABLE IF NOT EXISTS measures (id TEXT PRIMARY KEY, version TEXT NOT NULL,
 """
 
 
+def _update_ids(con):
+    """Once per database: IDs used to leave out the moves of games with a chess.com link."""
+    if con.execute("PRAGMA user_version").fetchone()[0]:
+        return
+    con.execute("BEGIN IMMEDIATE")  # another request may be doing the same
+    if not con.execute("PRAGMA user_version").fetchone()[0]:
+        for row in con.execute("SELECT id, pgn FROM games").fetchall():
+            con.execute("UPDATE games SET id = ? WHERE id = ?", (games.pgn_id(row["pgn"]), row["id"]))
+        con.execute("DELETE FROM measures")  # recalculated when needed
+        con.execute("PRAGMA user_version = 1")
+
+
 def _run(sql, args=()):
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(DB_PATH, timeout=10)) as con, con:
         con.row_factory = sqlite3.Row
         con.executescript(SCHEMA)
+        _update_ids(con)
         return con.execute(sql, args).fetchall()
 
 
