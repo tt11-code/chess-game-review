@@ -127,6 +127,15 @@ textarea { display: block; margin-bottom: 10px; resize: vertical; }
 .bar i { display: block; height: 100%; background: currentColor; border-radius: 4px; }
 .bar b { text-align: right; }
 
+.brilliants { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); }
+.brilliants a { padding: 10px; border-radius: 10px; background: var(--raised); text-decoration: none; transition: background 0.15s; }
+.brilliants a:hover { background: #4a463f; }
+.brilliants b, .brilliants span, .brilliants small { display: block; overflow-wrap: anywhere; }
+.brilliants b { margin-top: 10px; }
+.brilliants .badge { transform: translate(-50%, -50%); }
+.brilliants .badge .icon { display: inline-grid; width: 18px; height: 18px; font-size: 10px; border-width: 1px; }
+.brilliants + button { margin-top: 14px; }
+
 .waiting { max-width: 460px; margin: 16vh auto; padding: 0 20px; }
 .waiting h1, .waiting .error { margin-top: 20px; }
 progress { width: 100%; height: 14px; accent-color: var(--accent); }

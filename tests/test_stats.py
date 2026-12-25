@@ -14,7 +14,7 @@ PGN = '[White "Me"]\n[Black "You"]\n[Link "https://www.chess.com/game/live/{}"]\
 def played(n, accuracy=70, moves=20, blunders=1, result="Win", opening="Vienna Game", color="white"):
     measure = accuracy is not None and {
         "accuracy": accuracy, "moves": moves, "phases": {"opening": accuracy},
-        "labels": {label: blunders if label == "blunder" else 0 for label in stats.LABELS}}
+        "labels": {label: blunders if label == "blunder" else 0 for label in stats.LABELS}, "brilliants": []}
     return {"id": str(n), "date": "2026-12-01", "color": color, "opponent": "You", "rating": 200 + n, "rated": True,
             "result": result, "opening": opening, "measure": measure or None}
 
@@ -41,6 +41,24 @@ class Trends(unittest.TestCase):
     def test_rare_openings_are_grouped(self):
         t = stats.trends([played(i) for i in range(5)] + [played(9, opening="Bird Opening"), played(8, opening=None)])
         self.assertEqual([(o["name"], o["games"]) for o in t["openings"]], [("Vienna Game", 5), ("Other", 2)])
+
+    def test_brilliants_are_listed_newest_first(self):
+        old, unreviewed, short = played(1), played(2, None), played(3, moves=4)
+        old["measure"]["brilliants"] = [{"ply": 5, "san": "a"}, {"ply": 9, "san": "b"}]
+        short["measure"]["brilliants"] = [{"ply": 3, "san": "c"}]
+        found = stats.trends([old, unreviewed, short])["brilliants"]
+        self.assertEqual([(b["id"], b["ply"]) for b in found], [("3", 3), ("1", 9), ("1", 5)])
+
+    def test_measure_keeps_each_sides_own_brilliants(self):
+        ply = {"number": 1, "san": "e4", "uci": "e2e4", "fen": "after", "color": "white", "label": "brilliant"}
+        plies = [ply, {**ply, "color": "black", "label": "best"}, {**ply, "number": 2},
+                 {**ply, "number": 2, "color": "black"}]
+        review = {"plies": plies, "phases": {}, "accuracy": {"white": 90, "black": 80}}
+        with patch.object(stats.scoring, "review", return_value=review):
+            measure = stats.measure(None, None)
+        self.assertEqual([b["ply"] for b in measure["white"]["brilliants"]], [1, 3])
+        self.assertEqual(measure["black"]["brilliants"],
+                         [{"ply": 4, "number": 2, "san": "e4", "uci": "e2e4", "fen": "after"}])
 
     def test_opening_family(self):
         self.assertEqual(stats.opening_family(PGN.format(1)), "Vienna Game")

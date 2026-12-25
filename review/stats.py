@@ -18,7 +18,7 @@ TIME_CLASSES = ("blitz", "rapid")
 LABELS = ("blunder", "mistake", "miss", "great", "brilliant")
 RECENT = 20  # games compared with the same number before them
 ROLLING = 10  # games in each point of a trend line
-SHORT = 10  # games where the player made fewer moves are left out of everything but rating and wins
+SHORT = 10  # games where the player made fewer moves are left out of everything but rating, wins and brilliants
 MIN_OPENING = 5  # openings with fewer games are grouped together
 PER = 40  # moves
 
@@ -34,10 +34,12 @@ def measure(game, positions):
     result = {}
     for colour in chess.COLOR_NAMES:
         labels = [p["label"] for p in review["plies"] if p["color"] == colour]
+        brilliants = [{"ply": i, **{key: p[key] for key in ("number", "san", "uci", "fen")}}
+                      for i, p in enumerate(review["plies"], 1) if p["color"] == colour and p["label"] == "brilliant"]
         result[colour] = {
             "accuracy": review["accuracy"][colour], "moves": len(labels),
             "phases": {name: score[colour] for name, score in review["phases"].items() if score[colour] is not None},
-            "labels": {label: labels.count(label) for label in LABELS}}
+            "labels": {label: labels.count(label) for label in LABELS}, "brilliants": brilliants}
     return result
 
 
@@ -140,6 +142,8 @@ def trends(records):
         "labels": [{"label": label, "recent": round(per_moves(recent, label), 1) if recent else None,
                     "before": round(per_moves(before, label), 1) if before else None,
                     "line": rolling(counted, lambda rs: per_moves(rs, label))} for label in LABELS],
+        "brilliants": [{**{key: r[key] for key in ("id", "date", "opponent", "result", "color")}, **b}
+                       for r in reversed(records) if r["measure"] for b in reversed(r["measure"]["brilliants"])],
         "phases": [{"name": name, "accuracy": round(mean(scores), 1), "games": len(scores)}
                    for name, scores in phases.items() if scores],
         "colors": [group(c, [r for r in records if r["color"] == c]) for c in ("white", "black")],

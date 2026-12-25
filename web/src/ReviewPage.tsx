@@ -26,6 +26,33 @@ export const Icon = ({ label }: { label: Label }) => (
   </span>
 )
 
+const HIGHLIGHT = { backgroundColor: 'color-mix(in srgb, var(--label) 60%, transparent)' }
+/** The look every board shares. */
+export const BOARD = {
+  allowDragging: false,
+  allowDrawingArrows: false,
+  pieces,
+  boardStyle: { borderRadius: 5, overflow: 'hidden' },
+  darkSquareStyle: { backgroundColor: '#739552' },
+  lightSquareStyle: { backgroundColor: '#ebecd0' },
+}
+export const moveHighlight = (uci: string) => ({ [uci.slice(0, 2)]: HIGHLIGHT, [uci.slice(2, 4)]: HIGHLIGHT })
+
+/** The move's label, on the corner of the square it went to. */
+export function Badge({ label, uci, flipped }: { label: Label; uci: string; flipped: boolean }) {
+  const file = uci.charCodeAt(2) - 97
+  const rank = Number(uci[3]) - 1
+  return (
+    <div className="badge" style={{
+      left: `${(flipped ? 8 - file : file + 1) * 12.5}%`,
+      top: `${(flipped ? rank : 7 - rank) * 12.5}%`,
+    }}><Icon label={label} /></div>
+  )
+}
+
+/** Only the brilliants on the stats page link to a move. */
+const Back = ({ ply }: { ply?: number }) => (ply === undefined ? <a href="#/">← All games</a> : <a href="#/stats">← Stats</a>)
+
 const score = (n: number | null | undefined) => (n == null ? '–' : n.toFixed(1))
 
 function clockText(seconds: number | null | undefined) {
@@ -36,7 +63,7 @@ function clockText(seconds: number | null | undefined) {
   return `${hours ? `${hours}:${pad(minutes)}` : minutes}:${pad(Math.floor(seconds) % 60)}`
 }
 
-export function ReviewPage({ id }: { id: string }) {
+export function ReviewPage({ id, ply }: { id: string; ply?: number }) {
   const [state, setState] = useState<ReviewState>({})
   const [error, setError] = useState('')
   const [attempt, setAttempt] = useState(0)
@@ -58,11 +85,11 @@ export function ReviewPage({ id }: { id: string }) {
     return () => { stopped = true; clearTimeout(timer) }
   }, [id, attempt])
 
-  if (state.review) return <Viewer review={state.review} />
+  if (state.review) return <Viewer review={state.review} start={ply} />
   const { done, total } = state.progress ?? { done: 0, total: 0 }
   return (
     <main className="waiting">
-      <a href="#/">← All games</a>
+      <Back ply={ply} />
       {error ? (
         <>
           <p className="error" role="alert">{error}</p>
@@ -79,9 +106,9 @@ export function ReviewPage({ id }: { id: string }) {
   )
 }
 
-function Viewer({ review }: { review: Review }) {
+function Viewer({ review, start }: { review: Review; start?: number }) {
   const { plies } = review
-  const [ply, setPly] = useState(0) // 0 is the starting position, n is after move n
+  const [ply, setPly] = useState(Math.min(start ?? 0, plies.length)) // 0 is the starting position, n is after move n
   const [lineStep, setLineStep] = useState<number | null>(null) // place in the engine's line, if playing it
   const [flipped, setFlipped] = useState(review.black.toLowerCase() === review.username?.toLowerCase())
   const [arrow, setArrow] = useState(localStorage.getItem('arrow') !== 'off')
@@ -129,13 +156,8 @@ function Viewer({ review }: { review: Review }) {
     if (list) list.scrollTop = active ? active.offsetTop - list.clientHeight / 2 : 0
   }, [ply])
 
-  const from = shown?.uci.slice(0, 2)
-  const to = shown?.uci.slice(2, 4)
   const best = current?.line[0]
   const missedBest = best && best.uci !== current.uci
-  const highlight = { backgroundColor: 'color-mix(in srgb, var(--label) 60%, transparent)' }
-  const file = to ? to.charCodeAt(0) - 97 : 0
-  const rank = to ? Number(to[1]) - 1 : 0
 
   const player = (color: Color) => (
     <div className="player">
@@ -157,28 +179,18 @@ function Viewer({ review }: { review: Review }) {
           {player(flipped ? 'white' : 'black')}
           <div className={`board ${inLine ? 'best' : current?.label ?? ''}`}>
             <Chessboard options={{
+              ...BOARD,
               id: 'review',
               position: shown?.fen ?? review.startFen,
               boardOrientation: flipped ? 'black' : 'white',
-              allowDragging: false,
-              allowDrawingArrows: false,
               animationDurationInMs: 150,
-              pieces,
-              boardStyle: { borderRadius: 5, overflow: 'hidden' },
-              darkSquareStyle: { backgroundColor: '#739552' },
-              lightSquareStyle: { backgroundColor: '#ebecd0' },
               darkSquareNotationStyle: { color: '#ebecd0', fontWeight: 700 },
               lightSquareNotationStyle: { color: '#5d7a41', fontWeight: 700 },
-              squareStyles: from && to ? { [from]: highlight, [to]: highlight } : {},
+              squareStyles: shown ? moveHighlight(shown.uci) : {},
               arrows: arrow && missedBest && !inLine
                 ? [{ startSquare: best.uci.slice(0, 2), endSquare: best.uci.slice(2, 4), color: '#3f7d0f' }] : [],
             }} />
-            {current && !inLine && (
-              <div className="badge" style={{
-                left: `${(flipped ? 8 - file : file + 1) * 12.5}%`,
-                top: `${(flipped ? rank : 7 - rank) * 12.5}%`,
-              }}><Icon label={current.label} /></div>
-            )}
+            {current && !inLine && <Badge label={current.label} uci={current.uci} flipped={flipped} />}
           </div>
           {player(flipped ? 'black' : 'white')}
           <div className="controls">
@@ -200,7 +212,7 @@ function Viewer({ review }: { review: Review }) {
 
       <div className="panel">
         <header>
-          <a href="#/">← All games</a>
+          <Back ply={start} />
           <span>{review.termination ?? review.result}</span>
         </header>
 

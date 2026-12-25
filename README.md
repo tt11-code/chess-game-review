@@ -21,7 +21,7 @@ same games. It shows errors in its window, so it also helps when the app won't s
 
 ## See your progress
 
-**Stats** shows trends in accuracy, rating and mistakes, plus results by phase, colour and opening. Ratings and wins
+**Stats** shows trends in accuracy, rating and mistakes, plus results by phase, colour and opening, and a gallery of your brilliant moves. Ratings and wins
 cover all your chess.com blitz and rapid games; accuracy only covers reviewed ones. **Review all** on the Games page
 works through the rest in the background, about a minute each, while the app is open.
 

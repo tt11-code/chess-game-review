@@ -15,7 +15,7 @@ function App() {
     addEventListener('hashchange', update)
     return () => removeEventListener('hashchange', update)
   }, [])
-  const id = hash.match(/^#\/review\/(\w+)$/)?.[1]
+  const [, id, ply] = hash.match(/^#\/review\/(\w+)(?:\/(\d+))?$/) ?? []
   const onStats = hash === '#/stats'
   // Home stays mounted so the loaded months are still there when you come back.
   return (
@@ -28,7 +28,7 @@ function App() {
       </nav>
       <Home hidden={!!id || onStats} username={username} setUsername={setUsername} />
       {onStats && <Stats />}
-      {id && <ReviewPage key={id} id={id} />}
+      {id && <ReviewPage key={hash} id={id} ply={ply === undefined ? undefined : Number(ply)} />}
     </>
   )
 }

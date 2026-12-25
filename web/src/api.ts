@@ -54,6 +54,10 @@ export type Review = Summary & {
 export type Point = {
   id: string; date: string; opponent: string; result: string; color: Color; value: number
 }
+export type Brilliant = {
+  id: string; date: string; opponent: string; result: string; color: Color
+  ply: number; number: number; san: string; uci: string; fen: string
+}
 export type Group = { name: string; games: number; wins: number; accuracy: number | null; reviewed: number }
 export type Trends = {
   games: number
@@ -69,6 +73,7 @@ export type Trends = {
   accuracyLine: (number | null)[]
   rating: Point[]
   labels: { label: Label; recent: number | null; before: number | null; line: (number | null)[] }[]
+  brilliants: Brilliant[]
   phases: { name: string; accuracy: number; games: number }[]
   colors: Group[]
   openings: Group[]

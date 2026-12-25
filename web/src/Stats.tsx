@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
-import { accuracyTier, api, messageOf, tier, type Group, type Label, type Point, type TimeClass, type Trends } from './api'
-import { Icon, LABELS } from './ReviewPage'
+import { Chessboard } from 'react-chessboard'
+import { accuracyTier, api, messageOf, tier, type Brilliant, type Group, type Label, type Point, type TimeClass, type Trends } from './api'
+import { Badge, BOARD, Icon, LABELS, moveHighlight } from './ReviewPage'
 
 const RANGES = [[30, '30 days'], [90, '90 days'], [0, 'All time']] as const
 // Per 40 moves. Good is about how often players rated 1100 and up do it in the games we analysed.
 const FEWER_IS_BETTER: Partial<Record<Label, [good: number, alright: number]>> = {
   blunder: [1.4, 2.5], mistake: [1.2, 2.2], miss: [0.5, 1.2],
 }
+const FIRST_BRILLIANTS = 6
 const HEIGHT = 220
 const EDGE = { left: 38, right: 46, top: 12, bottom: 26 }
 
@@ -124,6 +126,33 @@ const Groups = ({ rows, first }: { rows: Group[]; first: string }) => (
   </table>
 )
 
+function Brilliants({ moves }: { moves: Brilliant[] }) {
+  const [all, setAll] = useState(false)
+  return (
+    <section className="box">
+      <h2>Your brilliant moves</h2>
+      <p>{moves.length ? 'Newest first. Click one to open the game at that move.' : 'None in your reviewed games from this period.'}</p>
+      <div className="brilliants">
+        {(all ? moves : moves.slice(0, FIRST_BRILLIANTS)).map((b) => (
+          <a key={`${b.id}/${b.ply}`} href={`#/review/${b.id}/${b.ply}`}>
+            <div className="board brilliant" inert>
+              <Chessboard options={{
+                ...BOARD, id: `${b.id}-${b.ply}`, position: b.fen, boardOrientation: b.color,
+                showNotation: false, squareStyles: moveHighlight(b.uci),
+              }} />
+              <Badge label="brilliant" uci={b.uci} flipped={b.color === 'black'} />
+            </div>
+            <b>{b.number}{b.color === 'white' ? '.' : '…'} {b.san}</b>
+            <span>{b.result} vs {b.opponent}</span>
+            <small>{day(b.date, true)}</small>
+          </a>
+        ))}
+      </div>
+      {!all && moves.length > FIRST_BRILLIANTS && <button onClick={() => setAll(true)}>Show all {moves.length}</button>}
+    </section>
+  )
+}
+
 function changeText(t: Trends) {
   if (t.recent === null) return 'Review some games to see this'
   if (t.change === 'unknown' || t.before === null) return 'Too few games to compare yet'
@@ -216,23 +245,28 @@ function Report({ t, name }: { t: Trends; name: TimeClass }) {
               trend is mostly luck.
             </p>
           </section>
-          <div className="pair">
-            <section className="box">
-              <h2>Accuracy by phase</h2>
-              {t.phases.map((p) => (
-                <div className="bar" key={p.name} title={`From ${plural(p.games, 'game')}`}>
-                  <span className="phase">{p.name}</span>
-                  <div className={accuracyTier(p.accuracy)}><i style={{ width: `${p.accuracy}%` }} /></div>
-                  <b className={accuracyTier(p.accuracy)}>{Math.round(p.accuracy)}</b>
-                </div>
-              ))}
-            </section>
-            <section className="box">
-              <h2>By colour</h2>
-              <Groups rows={t.colors.filter((g) => g.games)} first="Side" />
-            </section>
-          </div>
         </>
+      )}
+
+      {t.reviewed > 0 && <Brilliants moves={t.brilliants} />}
+
+      {t.counted > 0 && (
+        <div className="pair">
+          <section className="box">
+            <h2>Accuracy by phase</h2>
+            {t.phases.map((p) => (
+              <div className="bar" key={p.name} title={`From ${plural(p.games, 'game')}`}>
+                <span className="phase">{p.name}</span>
+                <div className={accuracyTier(p.accuracy)}><i style={{ width: `${p.accuracy}%` }} /></div>
+                <b className={accuracyTier(p.accuracy)}>{Math.round(p.accuracy)}</b>
+              </div>
+            ))}
+          </section>
+          <section className="box">
+            <h2>By colour</h2>
+            <Groups rows={t.colors.filter((g) => g.games)} first="Side" />
+          </section>
+        </div>
       )}
 
       <section className="box">
