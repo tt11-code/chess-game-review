@@ -63,8 +63,17 @@ follow our own approximations, so they won't always match chess.com.
     .venv\Scripts\python desktop/build.py                   # the installer for this computer, in desktop/dist
     cd desktop && npm run check -- "dist/win-unpacked/Game Review.exe"
 
-For a new version, change the number in `desktop/package.json`, create a release called `v` plus that number with the
-Windows installer, then run the **Desktop apps** workflow. It adds the Mac and Linux files.
+### Release a new version
+
+Every pull request and every push to `main` runs the tests and builds the page. To release:
+
+1. Change the version in `desktop/package.json` and `desktop/package-lock.json` (`npm version 1.2.3` in `desktop/` does
+   both), and get that onto `main`.
+2. Push a tag called `v` plus that number: `git tag v1.2.3`, then `git push origin v1.2.3`.
+3. GitHub builds and checks the Windows, Mac and Linux apps. If all three work, it puts them in a draft release.
+4. Try the installer, write the notes and publish the draft.
+
+To try a build without releasing, start the **Desktop apps** workflow by hand. Its files are kept for a day.
 
 ### Update the Python packages
 

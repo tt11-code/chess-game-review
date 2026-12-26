@@ -1,7 +1,9 @@
-# Builds the Mac and Linux apps and adds them to the release for the current version. Started by hand, because Mac
-# minutes use up the free allowance ten times faster. Create the release first, with the Windows installer.
+# Builds the Windows, Mac and Linux apps. Pushing a version tag such as v1.1.0 also puts them in a draft release.
+# Starting it by hand is a trial build, which makes no release.
 name: Desktop apps
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,6 +13,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - os: windows-latest
+            check: node check.mjs "dist/win-unpacked/Game Review.exe"
+            file: exe
           - os: macos-latest
             check: node check.mjs "dist/mac-arm64/Game Review.app/Contents/MacOS/Game Review"
             file: dmg
@@ -26,6 +31,10 @@ jobs:
         with: { python-version: '3.12' }
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 24 }
+      - if: github.event_name == 'push'
+        name: Check that the tag matches the version in desktop/package.json
+        shell: bash
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./desktop/package.json').version")"
       - run: python -m pip install --require-hashes -r desktop/requirements.txt
       - run: python -m unittest discover tests
       - run: python desktop/build.py
@@ -41,16 +50,15 @@ jobs:
           retention-days: 1
   release: # apart from the build, so that no package's code runs where the release can be changed
     needs: build
-    if: ${{ !cancelled() }} # one system's app is still added if the other's build failed
+    if: github.event_name == 'push'
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with: { persist-credentials: false }
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { path: installers, merge-multiple: true }
-      - run: gh release upload "v$(jq -r .version desktop/package.json)" installers/* --clobber
+      - run: gh release create "$GITHUB_REF_NAME" installers/* --draft --verify-tag --title "Game Review ${GITHUB_REF_NAME#v}"
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
